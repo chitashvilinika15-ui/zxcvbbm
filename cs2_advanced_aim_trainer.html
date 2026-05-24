@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS2 Advanced Aim Trainer</title>
+<style>
+body{margin:0;font-family:Segoe UI,sans-serif;background:#0f172a;color:#fff}
+.container{max-width:1200px;margin:auto;padding:20px;text-align:center}
+h1{color:#38bdf8}
+.panel{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.card{background:#1e293b;padding:12px 18px;border-radius:12px;min-width:130px}
+.value{font-size:24px;font-weight:bold;color:#38bdf8}
+button{padding:10px 18px;border:none;border-radius:10px;cursor:pointer;margin:4px}
+.sel{background:#38bdf8;color:#000}
+#game{height:520px;background:#020617;border-radius:16px;position:relative;overflow:hidden;margin-top:15px}
+.target{position:absolute;border-radius:50%;background:radial-gradient(circle,#ff6b6b,#b91c1c);cursor:pointer}
+#summary{margin-top:20px;background:#1e293b;padding:15px;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>🎯 CS2 Advanced Aim Trainer</h1>
+
+<div class="panel">
+<div class="card"><div>Score</div><div class="value" id="score">0</div></div>
+<div class="card"><div>Accuracy</div><div class="value" id="acc">100%</div></div>
+<div class="card"><div>Reaction</div><div class="value" id="react">0ms</div></div>
+<div class="card"><div>Combo</div><div class="value" id="combo">0x</div></div>
+<div class="card"><div>Timer</div><div class="value" id="timer">15</div></div>
+<div class="card"><div>Best</div><div class="value" id="best">0</div></div>
+</div>
+
+<h3>Time</h3>
+<button class="sel" onclick="setTime(15,this)">15s</button>
+<button onclick="setTime(30,this)">30s</button>
+<button onclick="setTime(45,this)">45s</button>
+
+<h3>Difficulty</h3>
+<button onclick="setDiff('easy',this)">Easy</button>
+<button class="sel" onclick="setDiff('medium',this)">Medium</button>
+<button onclick="setDiff('hard',this)">Hard</button>
+
+<br><br>
+<button onclick="startGame()">Start Training</button>
+
+<div id="game"></div>
+<div id="summary">Press Start Training</div>
+</div>
+
+<script>
+let duration=15,size=70,life=1500,points=10;
+let score=0,hits=0,misses=0,totalReaction=0,combo=0,timeLeft=15;
+let running=false,spawnTime=0,timerInt;
+
+const game=document.getElementById('game');
+document.getElementById('best').innerText=localStorage.getItem('cs2best')||0;
+
+function setTime(t,b){
+ duration=t;
+ document.getElementById('timer').innerText=t;
+ [...document.querySelectorAll('h3+button, h3+button+button, h3+button+button+button')];
+}
+
+function setDiff(d){
+ if(d==='easy'){size=90;life=2000;points=5;}
+ if(d==='medium'){size=70;life=1500;points=10;}
+ if(d==='hard'){size=45;life=800;points=20;}
+}
+
+function updateUI(){
+ scoreEl.textContent=score;
+ hits+misses===0 ? acc.textContent='100%' :
+ acc.textContent=Math.round(hits/(hits+misses)*100)+'%';
+ react.textContent=hits?Math.round(totalReaction/hits)+'ms':'0ms';
+ document.getElementById('combo').textContent=combo+'x';
+}
+
+function spawn(){
+ if(!running) return;
+ const t=document.createElement('div');
+ t.className='target';
+ t.style.width=size+'px';
+ t.style.height=size+'px';
+ t.style.left=Math.random()*(game.clientWidth-size)+'px';
+ t.style.top=Math.random()*(game.clientHeight-size)+'px';
+ spawnTime=Date.now();
+
+ t.onclick=(e)=>{
+  e.stopPropagation();
+  const r=Date.now()-spawnTime;
+  totalReaction+=r;
+  hits++;
+  combo++;
+  score+=points*Math.max(1,combo);
+  updateUI();
+  t.remove();
+  setTimeout(spawn,250);
+ };
+
+ game.appendChild(t);
+
+ setTimeout(()=>{
+   if(t.parentNode){
+    t.remove();
+    misses++;
+    combo=0;
+    updateUI();
+    spawn();
+   }
+ },life);
+}
+
+function startGame(){
+ score=hits=misses=totalReaction=combo=0;
+ running=true;
+ game.innerHTML='';
+ summary.innerHTML='Training...';
+ updateUI();
+
+ timeLeft=duration;
+ timer.textContent=timeLeft;
+
+ clearInterval(timerInt);
+ timerInt=setInterval(()=>{
+   timeLeft--;
+   timer.textContent=timeLeft;
+   if(timeLeft<=0){
+     clearInterval(timerInt);
+     endGame();
+   }
+ },1000);
+
+ spawn();
+}
+
+function endGame(){
+ running=false;
+ game.innerHTML='';
+
+ let accuracy=hits+misses?Math.round(hits/(hits+misses)*100):100;
+ let reaction=hits?Math.round(totalReaction/hits):0;
+
+ let rank='Silver';
+ if(score>100) rank='Gold Nova';
+ if(score>250) rank='Master Guardian';
+ if(score>500) rank='Legendary Eagle';
+ if(score>900) rank='Global Elite';
+
+ let medal='🥉 Bronze';
+ if(score>250) medal='🥈 Silver';
+ if(score>500) medal='🥇 Gold';
+ if(score>900) medal='💎 Diamond';
+
+ let tips=[];
+ if(reaction>350) tips.push('Work on reaction time with deathmatch.');
+ if(accuracy<70) tips.push('Improve crosshair placement.');
+ if(accuracy>=85) tips.push('Focus on movement and peeking.');
+ if(score>500) tips.push('Practice utility and game sense.');
+
+ const best=Math.max(score, Number(localStorage.getItem('cs2best')||0));
+ localStorage.setItem('cs2best', best);
+ document.getElementById('best').textContent=best;
+
+ summary.innerHTML=`
+ <h2>🏆 Results</h2>
+ <p>Score: <b>${score}</b></p>
+ <p>Accuracy: <b>${accuracy}%</b></p>
+ <p>Reaction: <b>${reaction}ms</b></p>
+ <p>Rank: <b>${rank}</b></p>
+ <p>Medal: <b>${medal}</b></p>
+ <h3>🤖 AI Coach</h3>
+ <p>${tips.join('<br>') || 'Great session. Keep practicing consistently.'}</p>`;
+}
+
+game.addEventListener('click',()=>{
+ if(running){ misses++; combo=0; updateUI(); }
+});
+
+const scoreEl=document.getElementById('score');
+const acc=document.getElementById('acc');
+const react=document.getElementById('react');
+const timer=document.getElementById('timer');
+const summary=document.getElementById('summary');
+</script>
+</body>
+</html>
